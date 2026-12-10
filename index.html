@@ -32,29 +32,24 @@
     }
     body.lista #tarjeta { visibility: visible; }
 
-    /* Botón de vidrio esmerilado «Presiona aquí». El tamaño y la posición los pone tarjeta.js. */
+    /* Botones de vidrio esmerilado: «Presiona aquí» y, a su derecha, el redondo que cambia de
+       gatito. El tamaño y la posición los pone tarjeta.js. */
     #envoltura {
+      --vidrio: 2px;                    /* desenfoque de lo que queda detrás */
+      --orilla: 1px;                    /* grosor de la orilla de luz */
       position: fixed;
       left: 50%;
       top: 80%;
       transform: translate(-50%, -50%);
     }
     #envoltura[hidden] { display: none; }
-    #boton {
-      --vidrio: 2px;                    /* desenfoque de lo que queda detrás */
-      --orilla: 1px;                    /* grosor de la orilla de luz */
+    .vidrio {
       position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       box-sizing: border-box;
       margin: 0;
       padding: 0;
       border: 0;
       border-radius: 9999px;
-      font-family: "DM Serif Display", Georgia, "Times New Roman", serif;
-      font-weight: 400;
-      color: rgba(250, 240, 220, .96);  /* COLOR_TEXTO */
       /* vidrio lechoso color crema (COLOR_BOTON), más opaco arriba */
       background: linear-gradient(to bottom, rgba(250, 240, 220, .33), rgba(250, 240, 220, .11));
       -webkit-backdrop-filter: blur(var(--vidrio));
@@ -64,7 +59,15 @@
       touch-action: manipulation;
       transition: transform .12s ease, background .12s ease;
     }
-    #boton::before {                    /* orilla de luz: más brillante arriba, la luz viene de arriba */
+    #boton {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "DM Serif Display", Georgia, "Times New Roman", serif;
+      font-weight: 400;
+      color: rgba(250, 240, 220, .96);  /* COLOR_TEXTO */
+    }
+    .vidrio::before {                   /* orilla de luz: más brillante arriba, la luz viene de arriba */
       content: "";
       position: absolute;
       inset: 0;
@@ -83,12 +86,38 @@
       pointer-events: none;
     }
     @media (hover: hover) {             /* con el ratón encima, el vidrio se aclara y crece un poco */
-      #boton:hover {
+      .vidrio:hover {
         transform: scale(1.05);
         background: linear-gradient(to bottom, rgba(250, 240, 220, .48), rgba(250, 240, 220, .16));
       }
     }
-    #boton:focus-visible { box-shadow: 0 0 0 2px rgba(244, 130, 168, .85); }
+    .vidrio:focus-visible { box-shadow: 0 0 0 2px rgba(244, 130, 168, .85); }
+
+    /* Botón redondo: en lugar de texto, la miniatura del gatito que va a salir */
+    #cambiar {
+      position: absolute;
+      top: 0;
+      display: grid;
+      place-items: center;
+    }
+    #cambiar[hidden] { display: none; }
+    #cambiar:active { transform: scale(.93); }
+    #cambiar::after {                   /* área para tocar un poco más grande que el círculo */
+      content: "";
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+    }
+    #miniatura {
+      display: block;
+      pointer-events: none;
+    }
+    @keyframes salto {                  /* el gatito nuevo entra con un saltito */
+      0%   { transform: scale(.45) rotate(-14deg); opacity: .2; }
+      55%  { transform: scale(1.14) rotate(4deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0); }
+    }
+    #miniatura.salta { animation: salto .38s cubic-bezier(.3, .7, .4, 1) both; }
 
     /* Brillo suave que late alrededor cuando el botón ya apareció: invita a presionarlo */
     @keyframes latido {
@@ -96,7 +125,7 @@
       50%      { box-shadow: 0 0 0 .18em rgba(250, 240, 220, .12), 0 0 1.1em .15em rgba(244, 130, 168, .38); }
     }
     #boton.late { animation: latido 2.4s ease-in-out infinite; }
-    @media (prefers-reduced-motion: reduce) { #boton.late { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { #boton.late, #miniatura.salta { animation: none; } }
 
     .aviso {
       position: fixed;
@@ -113,7 +142,9 @@
 <body>
   <canvas id="tarjeta" role="img" aria-label="Tarjeta de cumpleaños"></canvas>
   <div id="envoltura" hidden>
-    <button id="boton" type="button"><span id="etiqueta">Presiona aquí</span></button>
+    <button id="boton" class="vidrio" type="button"><span id="etiqueta">Presiona aquí</span></button>
+    <button id="cambiar" class="vidrio" type="button" title="Cambiar de gatito"
+            aria-label="Cambiar de gatito"><canvas id="miniatura" aria-hidden="true"></canvas></button>
   </div>
   <audio id="cancion" src="happy_birthday_trompetas.wav" preload="auto"></audio>
   <noscript><p class="aviso">Esta tarjeta necesita JavaScript activado.</p></noscript>

@@ -3,14 +3,16 @@
  *
  * Lirios en arte ASCII que crecen y florecen sobre un fondo negro carbón; luego aparece
  * «Feliz Cumpleaños» y el nombre, y al final un botón de vidrio «Presiona aquí» que saca al
- * gatito mientras suena la canción. Un toque más lo cierra.
+ * gatito mientras suena la canción. Un toque más lo cierra. El botón redondo de al lado
+ * cambia de gatito (muestra en miniatura el que va a salir).
  *
  * Archivos que usa (junto a index.html):
  *   planta.js                       el análisis de la foto (lo genera exportar_web.py)
  *   PlayfairDisplay[wght].ttf       fuente de «Feliz Cumpleaños»
  *   DMSerifDisplay-Regular.ttf      fuente del nombre y del botón
- *   gatito.png                      la sorpresa
+ *   gatito.png, gatito_gordito.png  los gatitos de la sorpresa
  *   happy_birthday_trompetas.wav    la canción
+ *   lluvia/01.png … 14.png          los dibujos que llueven al final
  *
  * Teclas: ENTER sorpresa · R repetir · ESPACIO pausa · F pantalla completa
  * Para probar: index.html?t=12 empieza en el segundo 12; index.html?t=12&pausa se queda quieta ahí.
@@ -70,9 +72,16 @@ const ARCHIVOS_FUENTES = [       // [familia, archivo, descriptores]
 ];
 
 // Sorpresa: botón de vidrio debajo del mensaje; al presionarlo sale el gatito y suena la canción
-const IMAGEN_SORPRESA = 'gatito.png';
+// El botón redondo de al lado cambia entre estos gatitos (sale el primero si no se cambia).
+// Con uno solo en la lista, el botón redondo no aparece.
+const GATITOS = [                // [archivo, nombre]
+  ['gatito.png', 'Gatito'],
+  ['gatito_gordito.png', 'Gatito gordito'],
+];
+const VOLUMEN_CAMBIO = 0.2;      // el «plip» al cambiar de gatito (0 = sin sonido)
 const TEXTO_BOTON = 'Presiona aquí';
 const TAMANO_BOTON = 0.08;       // alto del botón respecto al lado menor de la ventana
+const TAMANO_CAMBIO = 1.2;       // diámetro del botón redondo respecto al alto de «Presiona aquí»
 const TAMANO_GATITO = 0.88;      // ancho máximo del gatito respecto al de la ventana
 const OSCURECER = 0.0;           // cuánto se oscurece la tarjeta detrás del gatito (0 = nada)
 // (el color y la opacidad del vidrio del botón están en el <style> de index.html)
@@ -81,9 +90,9 @@ const OSCURECER = 0.0;           // cuánto se oscurece la tarjeta detrás del g
 // Para quitarla basta con poner LLUVIA_ACTIVA = false
 const LLUVIA_ACTIVA = true;
 const LLUVIA_AL_ABRIR = false;   // false: empieza cuando termina la canción · true: en cuanto sale el gatito
-const LLUVIA_IMAGENES = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'].map((n) => `lluvia/${n}.png`);
+const LLUVIA_IMAGENES = Array.from({ length: 14 }, (_, i) => `lluvia/${String(i + 1).padStart(2, '0')}.png`);
 const LLUVIA_REPETICIONES = 3;   // cuántas veces cae cada dibujo
-const LLUVIA_DURACION = 7;       // segundos durante los que van saliendo
+const LLUVIA_DURACION = 10;      // segundos durante los que van saliendo (con 14 dibujos, igual de tupida que antes)
 const LLUVIA_CAIDA = [2.8, 4.4]; // segundos que tarda cada uno en cruzar la pantalla (más = más lento)
 const TAMANO_LLUVIA = 0.17;      // tamaño de cada dibujo respecto al lado menor de la ventana
 
@@ -502,6 +511,14 @@ class Sorpresa {
 
   get disponible() { return this.imagen.complete && this.imagen.naturalWidth > 0; }
   get activa() { return this.abierta !== null; }
+
+  /** Otro gatito para la próxima vez que se abra (la animación es la misma). */
+  cambiarImagen(imagen) {
+    if (imagen === this.imagen) return;
+    this.imagen = imagen;
+    if (this.base) liberar(...this.base.copias);
+    this.base = null;
+  }
 
   reiniciar() {
     this.abierta = this.cerrada = null;           // momentos en que se abrió y se cerró
@@ -1006,20 +1023,34 @@ async function iniciar() {
     return;
   }
   const planta = prepararPlanta(window.PLANTA);
-  const imagen = new Image();
-  imagen.decoding = 'async';
-  imagen.src = IMAGEN_SORPRESA;
-  imagen.onerror = () => console.warn(`No pude abrir la imagen «${IMAGEN_SORPRESA}»; no habrá botón sorpresa.`);
+  let botonesListos = false;
+  const gatitos = GATITOS.map(([archivo, nombre]) => {
+    const g = { img: new Image(), nombre, fallo: false };
+    g.img.decoding = 'async';
+    g.img.onerror = () => {
+      g.fallo = true;
+      console.warn(`No pude abrir la imagen «${archivo}».`);
+      if (botonesListos) revisarCambiar();
+    };
+    g.img.src = archivo;
+    return g;
+  });
+  let elegido = 0;                           // el gatito que sale al presionar
   await cargarFuentes();
 
   const lienzo = document.getElementById('tarjeta');
   const envoltura = document.getElementById('envoltura');
   const boton = document.getElementById('boton');
   const etiqueta = document.getElementById('etiqueta');
+  const cambiar = document.getElementById('cambiar');
+  const miniatura = document.getElementById('miniatura');
+  const cancion = document.getElementById('cancion');
   const lluvia = LLUVIA_ACTIVA ? new Lluvia(LLUVIA_IMAGENES) : null;
-  const sorpresa = new Sorpresa(imagen, document.getElementById('cancion'), lluvia);
+  const sorpresa = new Sorpresa(gatitos[0].img, cancion, lluvia);
   lienzo.setAttribute('aria-label', `Lirios en arte ASCII que florecen. ${MENSAJE.join(', ')}.`);
   etiqueta.textContent = TEXTO_BOTON;
+  botonesListos = true;
+  revisarCambiar();
 
   let ctx = null, escena = null, ancho = 0, alto = 0, dpr = 1;
   let t = 0, pausa = false, reajustar = null;
@@ -1060,14 +1091,20 @@ async function iniciar() {
     const escalaTexto = 0.40 * a / Math.max(1, m.h);   // el texto mide el 40 % del alto del botón
     const anchoBoton = Math.max(Math.round(a * 2.6), Math.round(m.w * escalaTexto + a * 1.4));
     const niveles = Math.max(1, Math.round(Math.log2(Math.max(2, a * 0.22))));   // qué tan esmerilado
-    const s = envoltura.style, sb = boton.style;
+    const s = envoltura.style, sb = boton.style, sc = cambiar.style;
     s.left = `${centro[0] / dpr}px`;
     s.top = `${centro[1] / dpr}px`;
+    s.setProperty('--vidrio', `${(0.45 * 2 ** niveles / dpr).toFixed(2)}px`);   // para los dos botones
+    s.setProperty('--orilla', `${Math.max(0.5, a * 0.03 / dpr).toFixed(2)}px`);
     sb.width = `${anchoBoton / dpr}px`;
     sb.height = `${a / dpr}px`;
     sb.fontSize = `${100 * escalaTexto / dpr}px`;
-    sb.setProperty('--vidrio', `${(0.45 * 2 ** niveles / dpr).toFixed(2)}px`);
-    sb.setProperty('--orilla', `${Math.max(0.5, a * 0.03 / dpr).toFixed(2)}px`);
+    // El botón redondo, a la derecha de «Presiona aquí» (que sigue centrado) y a su misma altura
+    const d = Math.round(a * TAMANO_CAMBIO);
+    sc.width = sc.height = `${d / dpr}px`;
+    sc.left = `${(anchoBoton + a * 0.3) / dpr}px`;
+    sc.top = `${(a - d) / 2 / dpr}px`;
+    miniaturaHecha = '';
     // Centrar la tinta del texto (no la caja de la fuente), como en Python
     let dx = 0, dy = 0;
     if (m.fasc > 0) {
@@ -1087,12 +1124,92 @@ async function iniciar() {
     const late = visible && k >= 1;
     if (boton.classList.contains('late') !== late) boton.classList.toggle('late', late);
     if (!visible) return;
-    const estilo = `${escala.toFixed(4)}|${suave(0, 0.4, k).toFixed(3)}`;
+    const opacidad = suave(0, 0.4, k).toFixed(3);
+    const estilo = `${escala.toFixed(4)}|${opacidad}`;
     if (estilo !== ultimoEstilo) {           // solo se toca el estilo mientras está apareciendo
       ultimoEstilo = estilo;
       envoltura.style.transform = `translate(-50%, -50%) scale(${escala.toFixed(4)})`;
-      boton.style.opacity = suave(0, 0.4, k).toFixed(3);
+      boton.style.opacity = opacidad;        // en cada botón y no en la envoltura: así el vidrio
+      cambiar.style.opacity = opacidad;      // sigue desenfocando lo que tiene detrás
     }
+    dibujarMiniatura();
+  }
+
+  // ── Botón redondo: cambia de gatito y muestra en miniatura el que va a salir ──
+  let miniaturaHecha = '';
+  function dibujarMiniatura() {
+    if (cambiar.hidden) return;
+    const g = gatitos[elegido];
+    const d = Math.max(1, Math.round(escena.boton.alto * TAMANO_CAMBIO * 0.68));   // cabe dentro del círculo
+    const clave = `${elegido}|${d}`;
+    if (clave === miniaturaHecha || !g.img.complete || !g.img.naturalWidth) return;
+    miniaturaHecha = clave;
+    miniatura.width = miniatura.height = d;
+    miniatura.style.width = miniatura.style.height = `${d / dpr}px`;
+    const iw = g.img.naturalWidth, ih = g.img.naturalHeight, k = d / Math.max(iw, ih);
+    const w = Math.max(1, Math.round(iw * k)), h = Math.max(1, Math.round(ih * k));
+    const chica = escalarImagen(g.img, w, h);
+    const c = miniatura.getContext('2d');
+    c.clearRect(0, 0, d, d);
+    c.drawImage(chica, Math.round((d - w) / 2), Math.round((d - h) / 2));
+    liberar(chica);
+  }
+
+  /** El botón redondo solo aparece si hay por lo menos dos gatitos que sí cargaron. */
+  function revisarCambiar() {
+    const usables = gatitos.filter((g) => !g.fallo).length;
+    cambiar.hidden = usables < 2;
+    if (gatitos[elegido].fallo && usables > 0) cambiarGatito(false);
+    cambiar.setAttribute('aria-label', `Cambiar de gatito (ahora: ${gatitos[elegido].nombre})`);
+  }
+
+  function cambiarGatito(conSonido = true) {
+    if (sorpresa.activa) return;
+    for (let paso = 1; paso <= gatitos.length; paso++) {   // el siguiente que sí cargó
+      const j = (elegido + paso) % gatitos.length;
+      if (!gatitos[j].fallo) {
+        elegido = j;
+        break;
+      }
+    }
+    sorpresa.cambiarImagen(gatitos[elegido].img);
+    cambiar.setAttribute('aria-label', `Cambiar de gatito (ahora: ${gatitos[elegido].nombre})`);
+    if (!conSonido) return;
+    dibujarMiniatura();
+    miniatura.classList.remove('salta');     // la miniatura da un saltito...
+    void miniatura.offsetWidth;
+    miniatura.classList.add('salta');
+    plip(elegido);                           // ...y suena un «plip»
+  }
+
+  // «Plip» de burbuja hecho con Web Audio (sin archivo): un tono por gatito, para notar el cambio
+  let audio = null;
+  function plip(cual) {
+    if (VOLUMEN_CAMBIO <= 0) return;
+    const ContextoAudio = window.AudioContext || window.webkitAudioContext;
+    if (!ContextoAudio) return;
+    try {
+      if (!audio) audio = new ContextoAudio();
+      if (audio.state === 'suspended') audio.resume();
+      const t0 = audio.currentTime + 0.01;
+      const f = [1047, 784, 932, 698][cual % 4];          // do, sol, si bemol, fa
+      const vol = audio.createGain();
+      vol.gain.setValueAtTime(0.0001, t0);
+      vol.gain.exponentialRampToValueAtTime(VOLUMEN_CAMBIO, t0 + 0.008);
+      vol.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+      vol.connect(audio.destination);
+      for (const [multiplo, fuerza] of [[1, 1], [2, 0.25]]) {
+        const o = audio.createOscillator();
+        const g = audio.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f * multiplo * 0.7, t0);           // sube rapidito de tono
+        o.frequency.exponentialRampToValueAtTime(f * multiplo, t0 + 0.045);
+        g.gain.value = fuerza;
+        o.connect(g).connect(vol);
+        o.start(t0);
+        o.stop(t0 + 0.22);
+      }
+    } catch (_) { /* sin sonido; la miniatura igual cambia */ }
   }
 
   /** Botón o ENTER: abre la sorpresa; si ya está abierta, la cierra. */
@@ -1101,6 +1218,7 @@ async function iniciar() {
     else if (sorpresa.disponible && t >= escena.boton.aparece) {
       sorpresa.abrir(t);
       boton.blur();
+      cambiar.blur();
     }
   }
 
@@ -1130,13 +1248,27 @@ async function iniciar() {
     ev.stopPropagation();
     if (!sorpresa.activa) presionar();
   });
+  cambiar.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    cambiarGatito();
+    if (ev.detail > 0) cambiar.blur();       // con ratón o dedo: ENTER sigue abriendo la sorpresa
+  });
   // Con la sorpresa abierta, un toque en cualquier lado la cierra
+  let cancionPedida = false;
   window.addEventListener('pointerdown', (ev) => {
     ultimoMovimiento = performance.now();
+    // El iPhone no descarga la canción hasta que tocan la pantalla: con el primer toque ya la
+    // pide, para que al presionar el botón suene sin esperar
+    if (!cancionPedida) {
+      cancionPedida = true;
+      if (cancion.readyState < 2 && cancion.networkState !== 2) cancion.load();
+    }
     if (sorpresa.activa && ev.button === 0) presionar();
   });
   window.addEventListener('keydown', (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;   // deja funcionar Ctrl+R, etc.
+    // En el botón redondo (llegando con TAB), ENTER y ESPACIO cambian de gatito
+    if (ev.target === cambiar && (ev.key === 'Enter' || ev.key === ' ')) return;
     switch (ev.key) {
       case ' ':
       case 'Spacebar':

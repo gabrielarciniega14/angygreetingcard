@@ -2,9 +2,11 @@
 
 Unos lirios en arte ASCII crecen y florecen sobre un fondo negro carbón. Después aparece
 «Feliz Cumpleaños» con el nombre y un botón de vidrio, «Presiona aquí», que saca a un gatito
-mientras suena una canción. Cuando termina la canción, llueven dibujitos de gatitos.
+mientras suena una canción. El botón redondo de al lado cambia de gatito (muestra en miniatura
+el que va a salir). Cuando termina la canción, llueven dibujitos de gatitos.
 
-Hay dos versiones que se ven casi igual (en la web las flores van un poco más rápido):
+Hay dos versiones que se ven casi igual (en la web las flores van un poco más rápido y se
+puede elegir el gatito):
 
 - **Web** (`index.html`): funciona en el celular y en la computadora, y se publica gratis con GitHub Pages.
 - **Python** (`lirios_ascii.py`): el programa original con pygame (`pip install pygame-ce`).
@@ -20,9 +22,9 @@ Hay dos versiones que se ven casi igual (en la web las flores van un poco más r
    | `index.html` | la página |
    | `tarjeta.js` | la animación |
    | `planta.js` | el análisis de la foto (letras y colores de cada flor) |
-   | `gatito.png` | la sorpresa |
+   | `gatito.png`, `gatito_gordito.png` | los gatitos de la sorpresa |
    | `happy_birthday_trompetas.wav` | la canción |
-   | `lluvia/` (01.png a 10.png) | los dibujos que llueven al final |
+   | `lluvia/` (01.png a 14.png) | los dibujos que llueven al final |
    | `PlayfairDisplay[wght].ttf`, `DMSerifDisplay-Regular.ttf` | las fuentes |
    | `OFL.txt`, `OFL-DMSerifDisplay.txt` | las licencias de las fuentes |
    | `.nojekyll` | le dice a GitHub que sirva los archivos tal cual |
@@ -58,6 +60,7 @@ Para ver un momento exacto: `index.html?t=12` empieza en el segundo 12, y
 ## Controles
 
 - **Tocar o hacer clic en «Presiona aquí»** (o ENTER): sale el gatito con la canción. Otro toque lo cierra.
+- **Botón redondo**: cambia de gatito, con un «plip» y la miniatura del que va a salir.
 - **ESPACIO**: pausa.
 - **R**: repetir desde el principio.
 - **F**: pantalla completa (no disponible en iPhone).
@@ -69,10 +72,14 @@ Para ver un momento exacto: `index.html?t=12` empieza en el segundo 12, y
   `T_TALLOS`, `TAMANO_GATITO`...). Por ejemplo, para otro nombre:
   `const MENSAJE = ['Feliz Cumpleaños', 'Otro nombre'];`
 - **Título de la pestaña**: la etiqueta `<title>` de `index.html`.
+- **Gatitos de la sorpresa**: la lista `GATITOS` en `tarjeta.js` (`[archivo, nombre]`; sale el
+  primero si no se cambia). Con uno solo, el botón redondo no aparece. `VOLUMEN_CAMBIO = 0`
+  quita el «plip».
 - **Lluvia de gatitos**: para quitarla, pon `const LLUVIA_ACTIVA = false;` en `tarjeta.js`.
   Con `LLUVIA_AL_ABRIR = true` empieza en cuanto sale el gatito en lugar de al terminar la
   canción; `TAMANO_LLUVIA`, `LLUVIA_REPETICIONES` y `LLUVIA_CAIDA` cambian el tamaño, cuántos
-  caen y qué tan lento. Los dibujos están en la carpeta `lluvia/`.
+  caen y qué tan lento. Los dibujos están en la carpeta `lluvia/`; si agregas más, numéralos
+  seguido (15.png, 16.png...) y cambia el 14 de `LLUVIA_IMAGENES` por el total.
 - **La foto o el análisis de la planta** (`COLUMNAS`, `ELEMENTOS`, `UMBRAL_FONDO`,
   `VIVEZA`, la `RAMPA` de caracteres...): cámbialos en `lirios_ascii.py` y vuelve a
   generar `planta.js` con
