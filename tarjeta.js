@@ -82,6 +82,7 @@ const VOLUMEN_CAMBIO = 0.2;      // el «plip» al cambiar de gatito (0 = sin so
 const TEXTO_BOTON = 'Presiona aquí';
 const TAMANO_BOTON = 0.08;       // alto del botón respecto al lado menor de la ventana
 const TAMANO_CAMBIO = 1.2;       // diámetro del botón redondo respecto al alto de «Presiona aquí»
+const CAMBIO_MINIMO = 52;        // ...pero nunca menos de esto (en px de pantalla): en el celular se ve y se toca bien
 const TAMANO_GATITO = 0.88;      // ancho máximo del gatito respecto al de la ventana
 const OSCURECER = 0.0;           // cuánto se oscurece la tarjeta detrás del gatito (0 = nada)
 // (el color y la opacidad del vidrio del botón están en el <style> de index.html)
@@ -1100,7 +1101,7 @@ async function iniciar() {
     sb.height = `${a / dpr}px`;
     sb.fontSize = `${100 * escalaTexto / dpr}px`;
     // El botón redondo, a la derecha de «Presiona aquí» (que sigue centrado) y a su misma altura
-    const d = Math.round(a * TAMANO_CAMBIO);
+    const d = diametroCambio = Math.round(Math.max(a * TAMANO_CAMBIO, CAMBIO_MINIMO * dpr));
     sc.width = sc.height = `${d / dpr}px`;
     sc.left = `${(anchoBoton + a * 0.3) / dpr}px`;
     sc.top = `${(a - d) / 2 / dpr}px`;
@@ -1136,11 +1137,11 @@ async function iniciar() {
   }
 
   // ── Botón redondo: cambia de gatito y muestra en miniatura el que va a salir ──
-  let miniaturaHecha = '';
+  let miniaturaHecha = '', diametroCambio = 0;
   function dibujarMiniatura() {
     if (cambiar.hidden) return;
     const g = gatitos[elegido];
-    const d = Math.max(1, Math.round(escena.boton.alto * TAMANO_CAMBIO * 0.68));   // cabe dentro del círculo
+    const d = Math.max(1, Math.round(diametroCambio * 0.68));   // cabe dentro del círculo
     const clave = `${elegido}|${d}`;
     if (clave === miniaturaHecha || !g.img.complete || !g.img.naturalWidth) return;
     miniaturaHecha = clave;
