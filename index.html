@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151517">
+  <meta name="description" content="Una tarjeta para ti">
+  <title>Lirios</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #151517;              /* FONDO_BORDE */
+      overscroll-behavior: none;
+    }
+    body {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    body.sin-raton, body.sin-raton * { cursor: none !important; }
+
+    #tarjeta {
+      position: fixed;
+      left: 0;
+      top: 0;
+      display: block;
+      touch-action: none;               /* sin zoom ni desplazamiento al tocar */
+      visibility: hidden;               /* hasta que esté dibujado el primer cuadro */
+    }
+    body.lista #tarjeta { visibility: visible; }
+
+    /* Botón de vidrio esmerilado «Para ti». El tamaño y la posición los pone tarjeta.js. */
+    #envoltura {
+      position: fixed;
+      left: 50%;
+      top: 80%;
+      transform: translate(-50%, -50%);
+    }
+    #envoltura[hidden] { display: none; }
+    #boton {
+      --vidrio: 2px;                    /* desenfoque de lo que queda detrás */
+      --orilla: 1px;                    /* grosor de la orilla de luz */
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 9999px;
+      font-family: "DM Serif Display", Georgia, "Times New Roman", serif;
+      font-weight: 400;
+      color: rgba(250, 240, 220, .96);  /* COLOR_TEXTO */
+      /* vidrio lechoso color crema (COLOR_BOTON), más opaco arriba */
+      background: linear-gradient(to bottom, rgba(250, 240, 220, .33), rgba(250, 240, 220, .11));
+      -webkit-backdrop-filter: blur(var(--vidrio));
+      backdrop-filter: blur(var(--vidrio));
+      cursor: pointer;
+      outline: none;
+      touch-action: manipulation;
+      transition: transform .12s ease, background .12s ease;
+    }
+    #boton::before {                    /* orilla de luz: más brillante arriba, la luz viene de arriba */
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: var(--orilla);
+      background: linear-gradient(to bottom, rgba(253, 249, 243, .9), rgba(253, 249, 243, .24));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      pointer-events: none;
+    }
+    #etiqueta {
+      display: block;
+      line-height: 1;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    @media (hover: hover) {             /* con el ratón encima, el vidrio se aclara y crece un poco */
+      #boton:hover {
+        transform: scale(1.05);
+        background: linear-gradient(to bottom, rgba(250, 240, 220, .48), rgba(250, 240, 220, .16));
+      }
+    }
+    #boton:focus-visible { box-shadow: 0 0 0 2px rgba(244, 130, 168, .85); }
+
+    .aviso {
+      position: fixed;
+      inset: auto 0 40%;
+      margin: 0 auto;
+      max-width: 22em;
+      padding: 0 1em;
+      font: 16px/1.4 Georgia, serif;
+      color: #faf0dc;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="tarjeta" role="img" aria-label="Tarjeta de cumpleaños"></canvas>
+  <div id="envoltura" hidden>
+    <button id="boton" type="button"><span id="etiqueta">Para ti</span></button>
+  </div>
+  <audio id="cancion" src="happy_birthday_trompetas.wav" preload="auto"></audio>
+  <noscript><p class="aviso">Esta tarjeta necesita JavaScript activado.</p></noscript>
+
+  <script src="planta.js"></script>
+  <script src="tarjeta.js"></script>
+</body>
+</html>
