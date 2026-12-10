@@ -1,10 +1,10 @@
 # Lirios · tarjeta de cumpleaños
 
 Unos lirios en arte ASCII crecen y florecen sobre un fondo negro carbón. Después aparece
-«Feliz Cumpleaños» con el nombre y un botón de vidrio, «Para ti», que saca a un gatito
+«Feliz Cumpleaños» con el nombre y un botón de vidrio, «Presiona aquí», que saca a un gatito
 mientras suena una canción.
 
-Hay dos versiones que se ven igual:
+Hay dos versiones que se ven casi igual (en la web las flores van un poco más rápido):
 
 - **Web** (`index.html`): funciona en el celular y en la computadora, y se publica gratis con GitHub Pages.
 - **Python** (`lirios_ascii.py`): el programa original con pygame (`pip install pygame-ce`).
@@ -56,7 +56,7 @@ Para ver un momento exacto: `index.html?t=12` empieza en el segundo 12, y
 
 ## Controles
 
-- **Tocar o hacer clic en «Para ti»** (o ENTER): sale el gatito con la canción. Otro toque lo cierra.
+- **Tocar o hacer clic en «Presiona aquí»** (o ENTER): sale el gatito con la canción. Otro toque lo cierra.
 - **ESPACIO**: pausa.
 - **R**: repetir desde el principio.
 - **F**: pantalla completa (no disponible en iPhone).

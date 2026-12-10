@@ -2,7 +2,7 @@
  * Tarjeta de cumpleaños (versión web de lirios_ascii.py)
  *
  * Lirios en arte ASCII que crecen y florecen sobre un fondo negro carbón; luego aparece
- * «Feliz Cumpleaños» y el nombre, y al final un botón de vidrio «Para ti» que saca al
+ * «Feliz Cumpleaños» y el nombre, y al final un botón de vidrio «Presiona aquí» que saca al
  * gatito mientras suena la canción. Un toque más lo cierra.
  *
  * Archivos que usa (junto a index.html):
@@ -24,11 +24,11 @@
 
 // ──────────────────────────────── Ajustes ────────────────────────────────
 // Tiempos de la animación, en segundos
-const T_TALLOS = 4.5;            // tallos y hojas completos
-const T_CAPULLO = 1.3;           // lo que tarda cada capullo en salir
-const T_PAUSA = 0.4;             // espera entre los tallos completos y la primera flor
-const T_APERTURA = 3.2;          // lo que tarda cada flor en abrirse
-const DESFASE = 0.9;             // separación entre una flor y la siguiente
+const T_TALLOS = 3.4;            // tallos y hojas completos
+const T_CAPULLO = 1.0;           // lo que tarda cada capullo en salir
+const T_PAUSA = 0.3;             // espera entre los tallos completos y la primera flor
+const T_APERTURA = 2.4;          // lo que tarda cada flor en abrirse
+const DESFASE = 0.7;             // separación entre una flor y la siguiente
 
 // Forma del capullo antes de abrirse
 const CAPULLO_LARGO = 0.8;       // largo del capullo comparado con la flor abierta
@@ -71,8 +71,8 @@ const ARCHIVOS_FUENTES = [       // [familia, archivo, descriptores]
 
 // Sorpresa: botón de vidrio debajo del mensaje; al presionarlo sale el gatito y suena la canción
 const IMAGEN_SORPRESA = 'gatito.png';
-const TEXTO_BOTON = 'Para ti';
-const TAMANO_BOTON = 0.058;      // alto del botón respecto al lado menor de la ventana
+const TEXTO_BOTON = 'Presiona aquí';
+const TAMANO_BOTON = 0.08;       // alto del botón respecto al lado menor de la ventana
 const TAMANO_GATITO = 0.88;      // ancho máximo del gatito respecto al de la ventana
 const OSCURECER = 0.0;           // cuánto se oscurece la tarjeta detrás del gatito (0 = nada)
 // (el color y la opacidad del vidrio del botón están en el <style> de index.html)
@@ -969,6 +969,9 @@ async function iniciar() {
     const escala = rebote(k);
     const visible = mostrar && k > 0 && escala >= 0.06;
     if (envoltura.hidden === visible) envoltura.hidden = !visible;
+    // Cuando termina de aparecer, un brillo suave late alrededor: así se nota que es un botón
+    const late = visible && k >= 1;
+    if (boton.classList.contains('late') !== late) boton.classList.toggle('late', late);
     if (!visible) return;
     const estilo = `${escala.toFixed(4)}|${suave(0, 0.4, k).toFixed(3)}`;
     if (estilo !== ultimoEstilo) {           // solo se toca el estilo mientras está apareciendo
