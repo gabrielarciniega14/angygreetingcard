@@ -77,6 +77,16 @@ const TAMANO_GATITO = 0.88;      // ancho máximo del gatito respecto al de la v
 const OSCURECER = 0.0;           // cuánto se oscurece la tarjeta detrás del gatito (0 = nada)
 // (el color y la opacidad del vidrio del botón están en el <style> de index.html)
 
+// Lluvia de gatitos: cuando termina la canción caen los dibujos de la carpeta lluvia/
+// Para quitarla basta con poner LLUVIA_ACTIVA = false
+const LLUVIA_ACTIVA = true;
+const LLUVIA_AL_ABRIR = false;   // false: empieza cuando termina la canción · true: en cuanto sale el gatito
+const LLUVIA_IMAGENES = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'].map((n) => `lluvia/${n}.png`);
+const LLUVIA_REPETICIONES = 3;   // cuántas veces cae cada dibujo
+const LLUVIA_DURACION = 7;       // segundos durante los que van saliendo
+const LLUVIA_CAIDA = [2.8, 4.4]; // segundos que tarda cada uno en cruzar la pantalla (más = más lento)
+const TAMANO_LLUVIA = 0.17;      // tamaño de cada dibujo respecto al lado menor de la ventana
+
 // Rendimiento
 const MAX_DPR = 2;               // resolución máxima (2 = retina); más alto se ve igual y pesa más
 const DISENO_CELDA = 7;          // alto de celda de la ventana original (550 × 910): el resplandor
@@ -481,9 +491,10 @@ class Mensaje {
 // ──────────────────────────────── Sorpresa ───────────────────────────────
 /** El gatito que sale del centro y va creciendo mientras suena la canción. */
 class Sorpresa {
-  constructor(imagen, sonido) {
+  constructor(imagen, sonido, lluvia = null) {
     this.imagen = imagen;
     this.sonido = sonido;
+    this.lluvia = lluvia;
     this.base = null;
     this.desvanecido = null;
     this.reiniciar();
@@ -495,6 +506,7 @@ class Sorpresa {
   reiniciar() {
     this.abierta = this.cerrada = null;           // momentos en que se abrió y se cerró
     this._detener();
+    if (this.lluvia) this.lluvia.limpiar();
   }
 
   abrir(t) {
@@ -502,6 +514,7 @@ class Sorpresa {
     this.cerrada = null;
     const d = this.sonido && this.sonido.duration;
     this.duracion = Math.max(1, Number.isFinite(d) && d > 0 ? d : 8);
+    if (this.lluvia) this.lluvia.programar(LLUVIA_AL_ABRIR ? t + 0.6 : t + this.duracion);
     if (this.sonido) {
       this._detener();
       try { this.sonido.currentTime = 0; } catch (_) { /* todavía sin cargar */ }
@@ -515,6 +528,7 @@ class Sorpresa {
       this.cerrada = t;
       this.tamanoAlCerrar = this._tamano(t);
       this._desvanecer(500);
+      if (this.lluvia) this.lluvia.cortar(t);
     }
   }
 
@@ -598,6 +612,105 @@ class Sorpresa {
     }
     ctx.drawImage(imagen, -w * tamano / 2, -h * tamano / 2, w * tamano, h * tamano);
     ctx.restore();
+  }
+}
+
+
+// ─────────────────────────── Lluvia de gatitos ───────────────────────────
+/** Los dibujos caen desde arriba meciéndose un poco, cruzan la pantalla y se van por abajo.
+ *  Cada uno cae LLUVIA_REPETICIONES veces, en desorden y repartidos a lo ancho. */
+class Lluvia {
+  constructor(rutas) {
+    this.imagenes = rutas.map((ruta) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = ruta;
+      return img;
+    });
+    this.gotas = [];
+    this.corte = Infinity;
+    this.escaladas = [];
+    this.lado = 0;
+  }
+
+  /** Prepara la lluvia para que empiece en el instante `inicio`. */
+  programar(inicio) {
+    const n = this.imagenes.length;
+    const orden = [];
+    for (let r = 0; r < LLUVIA_REPETICIONES; r++) {
+      const vuelta = [...Array(n).keys()].sort(() => Math.random() - 0.5);
+      if (orden.length && vuelta[0] === orden[orden.length - 1]) vuelta.push(vuelta.shift());
+      orden.push(...vuelta);
+    }
+    const total = orden.length;
+    const recientes = [];
+    this.gotas = orden.map((img, j) => {
+      let x = 0.5;
+      for (let intento = 0; intento < 12; intento++) {   // lejos de los que acaban de salir
+        x = 0.08 + Math.random() * 0.84;
+        if (recientes.every((r) => Math.abs(r - x) > 0.22)) break;
+      }
+      recientes.push(x);
+      if (recientes.length > 2) recientes.shift();
+      return {
+        img, x,
+        sale: inicio + (j / total) * LLUVIA_DURACION + Math.random() * 0.25,
+        caida: LLUVIA_CAIDA[0] + Math.random() * (LLUVIA_CAIDA[1] - LLUVIA_CAIDA[0]),
+        escala: 0.85 + Math.random() * 0.3,
+        mece: 0.015 + Math.random() * 0.025,              // cuánto se mece (respecto al ancho)
+        periodo: 1.8 + Math.random() * 1.4,
+        fase: Math.random() * 2 * Math.PI,
+        giro: (Math.random() - 0.5) * 40,                  // grados
+        bamboleo: 8 + Math.random() * 12,
+      };
+    });
+    this.corte = Infinity;
+  }
+
+  /** Ya no salen más después de t (los que van cayendo terminan su camino). */
+  cortar(t) { this.corte = Math.min(this.corte, t); }
+
+  limpiar() { this.gotas = []; }
+
+  _escalada(i, lado) {
+    if (lado !== this.lado) {
+      liberar(...this.escaladas);
+      this.escaladas = [];
+      this.lado = lado;
+    }
+    const img = this.imagenes[i];
+    if (!this.escaladas[i] && img.complete && img.naturalWidth > 0) {
+      const k = lado / Math.sqrt(img.naturalWidth * img.naturalHeight);   // todos con más o menos la misma área
+      this.escaladas[i] = escalarImagen(img, Math.max(1, Math.round(img.naturalWidth * k)),
+                                        Math.max(1, Math.round(img.naturalHeight * k)));
+    }
+    return this.escaladas[i];
+  }
+
+  dibujar(ctx, t, ancho, alto) {
+    if (!this.gotas.length) return;
+    const lado = Math.round(TAMANO_LLUVIA * Math.min(ancho, alto));
+    let pendientes = 0;
+    for (const g of this.gotas) {
+      if (g.sale > this.corte) continue;
+      const k = (t - g.sale) / g.caida;
+      if (k > 1) continue;
+      pendientes++;
+      if (k < 0) continue;
+      const img = this._escalada(g.img, lado);
+      if (!img) continue;
+      const w = img.width * g.escala, h = img.height * g.escala;
+      const r = Math.hypot(w, h) / 2;                      // así entra y sale completo aunque esté girado
+      const onda = Math.sin(2 * Math.PI * t / g.periodo + g.fase);
+      const x = g.x * ancho + onda * g.mece * ancho;
+      const y = -r + k * (alto + 2 * r);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((g.giro + g.bamboleo * Math.sin(2 * Math.PI * t / (g.periodo * 1.3) + g.fase)) * Math.PI / 180);
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    }
+    if (!pendientes) this.gotas = [];                      // ya se fueron todos
   }
 }
 
@@ -903,7 +1016,8 @@ async function iniciar() {
   const envoltura = document.getElementById('envoltura');
   const boton = document.getElementById('boton');
   const etiqueta = document.getElementById('etiqueta');
-  const sorpresa = new Sorpresa(imagen, document.getElementById('cancion'));
+  const lluvia = LLUVIA_ACTIVA ? new Lluvia(LLUVIA_IMAGENES) : null;
+  const sorpresa = new Sorpresa(imagen, document.getElementById('cancion'), lluvia);
   lienzo.setAttribute('aria-label', `Lirios en arte ASCII que florecen. ${MENSAJE.join(', ')}.`);
   etiqueta.textContent = TEXTO_BOTON;
 
@@ -1074,6 +1188,7 @@ async function iniciar() {
     escena.dibujar(ctx, t, oscuro);
     actualizarBoton(sorpresa.disponible && !sorpresa.activa);
     sorpresa.dibujar(ctx, t, tamano, ancho, alto);
+    if (lluvia) lluvia.dibujar(ctx, t, ancho, alto);   // encima del gatito
     if (!document.body.classList.contains('lista')) document.body.classList.add('lista');
   }
   requestAnimationFrame(cuadro);
